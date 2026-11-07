@@ -1,0 +1,281 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+html.dark {
+  color-scheme: dark;
+}
+
+/* Design tokens. Light theme is the default; `.dark` on <html> switches. */
+:root {
+  --canvas: #f6f7f5;
+  --surface: #ffffff;
+  --surface-2: #f9faf8;
+  --surface-3: #f1f3ef;
+  --line: #e5e8e2;
+  --line-strong: #d5d9d2;
+  --ink: #18201b;
+  --ink-2: #4a534d;
+  --ink-3: #7a837d;
+  --brand: #2f6b3f;
+  --brand-hover: #275a35;
+  --brand-soft: #e7f3e9;
+  --brand-ink: #245a33;
+  --accent: #1f8a7a;
+  --accent-soft: #e2f4f1;
+  --risk-high: #d64545;
+  --risk-high-soft: #fdecec;
+  --risk-high-ink: #b42d2d;
+  --risk-medium: #d9912b;
+  --risk-medium-soft: #fdf3e2;
+  --risk-medium-ink: #9a5d0c;
+  --risk-low: #2f8f5b;
+  --risk-low-soft: #e6f4ec;
+  --risk-low-ink: #226b43;
+  --info: #3b6fd4;
+  --info-soft: #e9effc;
+  --info-ink: #2b56ad;
+  --violet: #7a55d4;
+  --violet-soft: #f0ebfc;
+  --neutral-soft: #eff1ee;
+  --chart-grid: #eceee9;
+  --chart-muted: #c3c9c4;
+  --shadow: 0 1px 2px rgb(16 24 20 / 0.04);
+  --ring: rgb(47 107 63 / 0.25);
+  color-scheme: light;
+}
+
+.dark {
+  --canvas: #0b0e0c;
+  --surface: #121614;
+  --surface-2: #161b18;
+  --surface-3: #1c221f;
+  --line: #232a26;
+  --line-strong: #2f3833;
+  --ink: #e8ece9;
+  --ink-2: #b4bcb6;
+  --ink-3: #7f8983;
+  --brand: #4cb981;
+  --brand-hover: #5fc890;
+  --brand-soft: rgb(76 185 129 / 0.12);
+  --brand-ink: #6fd09c;
+  --accent: #3cc2ad;
+  --accent-soft: rgb(60 194 173 / 0.12);
+  --risk-high: #ef6b6b;
+  --risk-high-soft: rgb(239 107 107 / 0.13);
+  --risk-high-ink: #f59191;
+  --risk-medium: #e8a64a;
+  --risk-medium-soft: rgb(232 166 74 / 0.13);
+  --risk-medium-ink: #efbd72;
+  --risk-low: #4cb981;
+  --risk-low-soft: rgb(76 185 129 / 0.13);
+  --risk-low-ink: #74cf9f;
+  --info: #6b95ea;
+  --info-soft: rgb(107 149 234 / 0.13);
+  --info-ink: #93b2f0;
+  --violet: #a488ec;
+  --violet-soft: rgb(164 136 236 / 0.13);
+  --neutral-soft: #1d2320;
+  --chart-grid: #1f2622;
+  --chart-muted: #3d4741;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  --ring: rgb(76 185 129 / 0.3);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-ink: var(--brand-ink);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-high: var(--risk-high);
+  --color-high-soft: var(--risk-high-soft);
+  --color-high-ink: var(--risk-high-ink);
+  --color-medium: var(--risk-medium);
+  --color-medium-soft: var(--risk-medium-soft);
+  --color-medium-ink: var(--risk-medium-ink);
+  --color-low: var(--risk-low);
+  --color-low-soft: var(--risk-low-soft);
+  --color-low-ink: var(--risk-low-ink);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-ink: var(--info-ink);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-neutral-soft: var(--neutral-soft);
+  --shadow-card: var(--shadow);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+    font-size: 14px;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+
+  *,
+  ::before,
+  ::after {
+    border-color: var(--line);
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+  /* Date picker icon & calendar styling */
+  input[type='date']::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    border-radius: 4px;
+    padding: 2px;
+    opacity: 0.6;
+    transition: opacity 0.15s, background-color 0.15s;
+  }
+  input[type='date']::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+    background-color: var(--surface-3);
+  }
+  .dark input[type='date']::-webkit-calendar-picker-indicator {
+    filter: invert(0.85) hue-rotate(90deg);
+  }
+
+  /* Universal Enterprise Themed Scrollbars */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+
+  /* WebKit browser scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--ink-3);
+  }
+
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+.animate-toast-in {
+  animation: toast-in 0.18s ease-out;
+}
+.animate-fade-in {
+  animation: fade-in 0.15s ease-out;
+}
+.animate-pop-in {
+  animation: pop-in 0.16s ease-out;
+}
+.animate-slide-in {
+  animation: slide-in 0.2s ease-out;
+}
+
+/* Circular Expanding View Transition for Theme Toggle */
+::view-transition-group(root) {
+  animation-duration: 0.6s;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none !important;
+  mix-blend-mode: normal !important;
+  display: block;
+}
+
+::view-transition-old(root) {
+  z-index: 1 !important;
+}
+
+::view-transition-new(root) {
+  z-index: 99999 !important;
+}

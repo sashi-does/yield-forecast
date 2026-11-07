@@ -1,0 +1,344 @@
+name: Deploy-to-CVM-Dev
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Action to perform
+        required: true
+        default: DEPLOY
+        type: string
+jobs:
+  continuous-deployment:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ${{ fromJson(vars.RUNNER_NAME_Dev) }}
+    environment:
+      name: Dev
+    env:
+      JAVA_IMAGE_FOR_FUNC_TESTING: maven:3.8.3-amazoncorretto-17
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v5
+      - name: Initialization
+        env:
+          INPUT_ACTION: ${{ inputs.action }}
+        run: |
+          # Resolve action, defaulting to DEPLOY
+          export ACTION="${INPUT_ACTION:-DEPLOY}"
+          echo "ACTION=$(echo "$ACTION")" >> "$GITHUB_ENV"
+
+          # Select metadata source for standard CD or promotion/rollback
+          if [[ "${ACTION}" == "PROMOTE" || "${ACTION}" == "ROLLBACK" ]]
+          then
+            JSON_STRING='${{ vars.PROMOTE_METADATA}}'
+            temp_string=$(echo "$JSON_STRING" | jq -r '.general.stageFlag')
+          else
+            JSON_STRING='${{ vars.CD_METADATA }}'
+            temp_string=$(echo "$JSON_STRING" | jq -r '.general.stageFlag')
+          fi
+
+          # Container registry and build configuration
+          echo "REGISTRY_URL=$(echo "$JSON_STRING" | jq -r '.general.containerImagePath')" >> "$GITHUB_ENV"
+          echo "BUILD_TAG=$(echo "$JSON_STRING" | jq -r '.general.containerImageTag')" >> "$GITHUB_ENV"
+          echo "ARTIFACTORY_CREDENTIALS=$(echo "$JSON_STRING" | jq -r '.general.artifactorySecret')"  >> "$GITHUB_ENV"
+          echo "SONAR_CREDENTIAL_ID=$(echo "$JSON_STRING" | jq -r '.general.sonarSecret')"  >> "$GITHUB_ENV"
+          echo "ARTIFACTORY=$(echo "$JSON_STRING" | jq -r '.general.artifactory')"  >> "$GITHUB_ENV"
+
+          # Deployment target and runtime details
+          echo "DOCKERHOST=$(echo "$JSON_STRING" | jq -r '.general.dockerHostIP')"  >> "$GITHUB_ENV"
+          echo "REPO_NAME=$(echo "$JSON_STRING" | jq -r '.general.repoName')"  >> "$GITHUB_ENV"
+          echo "CONTEXT=$(echo "$JSON_STRING" | jq -r '.general.contextPath')" >> "$GITHUB_ENV"
+          echo "GIT_REPO_CRED_ID=$(echo "$JSON_STRING" | jq -r '.general.sourceCodeCredentialId')"  >> "$GITHUB_ENV"
+          echo "ARTIFACTORY_USER_SECRET=$(echo "$JSON_STRING" | jq -r '.general.artifactoryUserSecret')" >> "$GITHUB_ENV"
+          echo "ARTIFACTORY_PASSWORD_SECRET=$(echo "$JSON_STRING" | jq -r '.general.artifactoryPasswordSecret')" >> "$GITHUB_ENV"
+          export REGISTRY_URL=$(echo "$JSON_STRING" | jq -r '.general.containerImagePath')
+          echo "DOCKER_LOGIN_URL=$(echo "$REGISTRY_URL" | cut -d'/' -f1)" >> "$GITHUB_ENV"
+          echo "SERVICE_NAME=$(echo "$JSON_STRING" | jq -r '.general.repoName')" >> "$GITHUB_ENV"
+          echo "SERVICE_PORT=$(echo "$JSON_STRING" | jq -r '.docker.appPort')" >> "$GITHUB_ENV"
+
+          # Telemetry push configuration
+          # push to collector
+          echo "TENANT_ID=$(echo "$JSON_STRING" | jq -r '.general.tenant')" >> "$GITHUB_ENV"
+          echo "TARGET_URI=$(echo "$JSON_STRING" | jq -r '.general.lazsaDomainUri')" >> "$GITHUB_ENV"
+          echo "AGENT_ID=$(echo "$JSON_STRING" | jq -r '.general.agentId')" >> "$GITHUB_ENV"
+          echo "AGENT_API_KEY_SECRET=$(echo "$JSON_STRING" | jq -r '.general.agentApiKeySecret')" >> "$GITHUB_ENV"
+          echo "PIPELINE_ID=$(echo "$JSON_STRING" | jq -r '.general.pipelineId')" >> "$GITHUB_ENV"
+          echo "DEVOPS_SETTING_ID=$(echo "$JSON_STRING" | jq -r '.general.devopsSettingId')" >> "$GITHUB_ENV"
+
+          # Promotion/Rollback metadata
+          # promotion workflow
+          echo "PROMOTE_SOURCE=$(echo "$JSON_STRING" | jq -r '.general.promoteSource')" >> "$GITHUB_ENV"
+          echo "PROMOTE_SOURCE_ARTIFACTORY_USER_SECRET=$(echo "$JSON_STRING" | jq -r '.general.promoteSourceArtifactoryUserSecret')" >> "$GITHUB_ENV"
+          echo "PROMOTE_SOURCE_ARTIFACTORY_PASSWORD_SECRET=$(echo "$JSON_STRING" | jq -r '.general.promoteSourceArtifactoryPasswordSecret')" >> "$GITHUB_ENV"
+          echo "PROMOTE_SOURCE_ARTIFACTORY_TYPE=$(echo "$JSON_STRING" | jq -r '.general.promoteSourceArtifactoryType')" >> "$GITHUB_ENV"
+          echo "PROMOTE_TAG=$(echo "$JSON_STRING" | jq -r '.general.promoteTag')" >> "$GITHUB_ENV"
+          echo "ROLLBACK_TAG=$(echo "$JSON_STRING" | jq -r '.general.rollbackTag')" >> "$GITHUB_ENV"
+
+          #fuctional test configuration
+          echo "FUNCTIONAL_TESTING_FLAG=$(echo "$temp_string" | jq -r '.FunctionalTesting')" >> "$GITHUB_ENV"
+          echo "TESTCASEREPOSITORYURL=$(echo "$JSON_STRING" | jq -r '.general.testcaseRepositoryUrl')" >> "$GITHUB_ENV"
+          echo "TESTCASEREPOSITORYBRANCH=$(echo "$JSON_STRING" | jq -r '.general.testcaseRepositoryBranch')" >> "$GITHUB_ENV"
+          #echo "SOURCECODECREDENTIALID=$(echo "$JSON_STRING" | jq -r '.general.sourceCodeCredentialId')" >> "$GITHUB_ENV"
+          echo "TESTCASECOMMAND=$(echo "$JSON_STRING" | jq -r '.general.testcaseCommand')" >> "$GITHUB_ENV"
+          echo "TESTINGTOOLTYPE=$(echo "$JSON_STRING" | jq -r '.general.testingToolType')" >> "$GITHUB_ENV"
+          echo "BROWSERTYPE=$(echo "$JSON_STRING" | jq -r '.general.browserType')" >> "$GITHUB_ENV"
+          echo "INGRESS_HOST=$(echo "$JSON_STRING" | jq -r '.kubernetes.ingress.hosts[0]')" >> "$GITHUB_ENV"
+          echo "INGRESS_ADDRESS=$(echo "$JSON_STRING" | jq -r '.general.ingressAddress')" >> "$GITHUB_ENV"
+          export TESTCASEREPOSITORYURL=$(echo "$JSON_STRING" | jq -r '.general.testcaseRepositoryUrl')
+          echo "TESTCASE_REPO_PATH=$(echo "$TESTCASEREPOSITORYURL" | cut -d'/' -f4-5 | sed 's/.git$//')" >> "$GITHUB_ENV"
+
+          # Vault configuration for runtime env injection (optional)
+          touch .vaultenv
+          if echo "$JSON_STRING" | jq -e '.docker.vault | has("type")' > /dev/null; then
+            echo "Vault configuration present"
+            echo "VAULT_CONFIG_PRESENT=true" >> "$GITHUB_ENV"
+            echo "VAULT_URL=$(echo "$JSON_STRING" | jq -r '.docker.vault.configuration.vaultUrl')" >> "$GITHUB_ENV"
+            echo "VAULT_TOKEN_SECRET=$(echo "$JSON_STRING" | jq -r '.docker.vault.configuration.vaultCredentialId')" >> "$GITHUB_ENV"
+            echo "VAULT_SECRETS_PATH=$(echo "$JSON_STRING" | jq -r '.docker.vault.secrets.path')" >> "$GITHUB_ENV"
+            # echo "VAULT_SECRETS_KEYS=$(echo "$JSON_STRING" | jq -r '.docker.vault.secrets.secretValues')" >> "$GITHUB_ENV"
+            echo "VAULT_SECRETS_KEYS=$(echo "$JSON_STRING" | jq -c '.docker.vault.secrets.secretValues' )" >> "$GITHUB_ENV"
+          else
+            echo "No vault configuration found"
+            echo "VAULT_CONFIG_PRESENT=false" >> "$GITHUB_ENV"
+          fi
+
+          # If triggered by workflow_run, override build tag from CI run number
+          if [[ ${{ github.event_name }} == "workflow_run" ]]
+          then
+                 echo "Running for workflow run - build tag"
+                 export BUILD_TAG="${{ github.event.workflow_run.run_number }}"
+                 echo "BUILD_TAG=${{ github.event.workflow_run.run_number }}" >> "$GITHUB_ENV"
+                 echo "Build Tag: $BUILD_TAG"
+          fi
+      - name: HCP Vault - Read Secret
+        if: env.VAULT_CONFIG_PRESENT == 'true'
+        id: read-secrets
+        uses: hashicorp/vault-action@v2
+        with:
+          url: ${{ env.VAULT_URL }}
+          token: ${{ secrets[env.VAULT_TOKEN_SECRET] }}
+          secrets: |
+            ${{ env.VAULT_SECRETS_PATH }} * | CAL_ ;
+      - name: HCP Vault - Injects Secrets
+        if: env.VAULT_CONFIG_PRESENT == 'true'
+        run: |
+          touch sec_values.json
+          echo "$VAULT_SECRETS_KEYS" | jq -c '.[]'  | while read item; do
+              envVariable=$(echo "$item" | jq -r '.envVariable')
+              vaultKey=$(echo "$item" | jq -r '.vaultKey')
+              ACTUAL_KEY="CAL_${vaultKey}"
+              VALUE=$(echo '${{ toJson(steps.read-secrets.outputs) }}' | jq --arg key $ACTUAL_KEY '.[$key]' )
+              echo "${envVariable}=${VALUE}" >> .vaultenv
+          done
+      - name: Artifact Promotion
+        if: env.ACTION == 'PROMOTE'
+        run: |
+          # Login to destination registry
+          if [[ $ARTIFACTORY == "ECR" ]]
+          then
+            ECR_REGION=$(echo "$REGISTRY_URL" | cut -d'.' -f4)
+            set +x
+            AWS_ACCESS_KEY_ID=${{ secrets[env.ARTIFACTORY_USER_SECRET] }} AWS_SECRET_ACCESS_KEY=${{ secrets[env.ARTIFACTORY_PASSWORD_SECRET] }} aws ecr get-login-password --region "$ECR_REGION" | docker login --username AWS --password-stdin $DOCKER_LOGIN_URL
+            set -x
+          else
+            echo "${{ secrets[env.ARTIFACTORY_PASSWORD_SECRET] }}" | docker login "$DOCKER_LOGIN_URL" \
+              -u "${{ secrets[env.ARTIFACTORY_USER_SECRET] }}" --password-stdin
+          fi
+          # Login to source registry
+          PROMOTE_SOURCE_LOGIN_URL=$(echo "$PROMOTE_SOURCE" | cut -d'/' -f1)
+          if [[ $PROMOTE_SOURCE_ARTIFACTORY_TYPE == "ECR" ]]
+          then
+            REGION=$(echo "$PROMOTE_SOURCE" | cut -d'.' -f4)
+            PROMOTE_SOURCE_ECR_REGION=$(echo "$PROMOTE_SOURCE" | cut -d'.' -f4)
+            set +x
+            AWS_ACCESS_KEY_ID=${{ secrets[env.PROMOTE_SOURCE_ARTIFACTORY_USER_SECRET] }} AWS_SECRET_ACCESS_KEY=${{ secrets[env.PROMOTE_SOURCE_ARTIFACTORY_PASSWORD_SECRET] }} aws ecr get-login-password --region "$PROMOTE_SOURCE_ECR_REGION" | docker login --username AWS --password-stdin $PROMOTE_SOURCE_LOGIN_URL
+            set -x
+          else
+            docker login -u ${{ secrets[env.PROMOTE_SOURCE_ARTIFACTORY_USER_SECRET] }} -p ${{ secrets[env.PROMOTE_SOURCE_ARTIFACTORY_PASSWORD_SECRET] }} "$PROMOTE_SOURCE_LOGIN_URL"
+          fi
+
+          # Pull, retag, and push promoted image
+          docker pull $PROMOTE_SOURCE
+          docker image tag $PROMOTE_SOURCE $REGISTRY_URL:$PROMOTE_TAG
+          docker push $REGISTRY_URL:$PROMOTE_TAG
+          echo "BUILD_TAG=$PROMOTE_TAG"  >> "$GITHUB_ENV"
+      - name: Deploy to VM
+        if: env.ACTION == 'DEPLOY' || env.ACTION == 'PROMOTE' || env.ACTION == 'ROLLBACK'
+        run: |
+          # If ROLLBACK action, override build tag
+          if [[ $ACTION == "ROLLBACK" ]]
+          then
+                 echo "Running Rollback"
+                 export BUILD_TAG=$ROLLBACK_TAG
+                 echo "Build Tag: $BUILD_TAG"
+          fi
+          # Registry login on remote host
+          if [[ $ARTIFACTORY != "ECR" ]]
+          then
+            ssh -o "StrictHostKeyChecking=no" ciuser@$DOCKERHOST "docker login -u ${{ secrets[env.ARTIFACTORY_USER_SECRET] }} -p ${{ secrets[env.ARTIFACTORY_PASSWORD_SECRET] }} "$REGISTRY_URL""
+          else
+            ECR_REGION=$(echo "$REGISTRY_URL" | cut -d'.' -f4)
+            set +x; ssh -o "StrictHostKeyChecking=no" ciuser@$DOCKERHOST "AWS_ACCESS_KEY_ID=${{ secrets[env.ARTIFACTORY_USER_SECRET] }} AWS_SECRET_ACCESS_KEY=${{ secrets[env.ARTIFACTORY_PASSWORD_SECRET] }} aws ecr get-login-password --region "$ECR_REGION" | docker login --username AWS --password-stdin $DOCKER_LOGIN_URL " ;set -x
+          fi
+
+          # Pull and run container
+          ssh -o "StrictHostKeyChecking=no" ciuser@$DOCKERHOST "sleep 5s"
+          ssh -o "StrictHostKeyChecking=no" ciuser@$DOCKERHOST "docker image prune -a -f"
+          ssh -o "StrictHostKeyChecking=no" ciuser@$DOCKERHOST "docker pull "$REGISTRY_URL:$BUILD_TAG""
+          ssh -o "StrictHostKeyChecking=no" ciuser@$DOCKERHOST "docker stop "$SERVICE_NAME" || true && docker rm "$SERVICE_NAME" || true"
+          scp -o "StrictHostKeyChecking=no" .vaultenv ciuser@$DOCKERHOST:/home/ciuser/.vaultenv
+          ssh -o "StrictHostKeyChecking=no" ciuser@$DOCKERHOST "docker run -d --restart always --name "$SERVICE_NAME" -p $SERVICE_PORT:$SERVICE_PORT --env-file .vaultenv -e CONTEXT=$CONTEXT -e PORT=$SERVICE_PORT $REGISTRY_URL:$BUILD_TAG"
+      - name: Destroy
+        if: env.ACTION == 'DESTROY'
+        run: |
+          ssh -o "StrictHostKeyChecking=no" ciuser@$DOCKERHOST "docker stop "$SERVICE_NAME" || true && docker rm "$SERVICE_NAME" || true"
+      - name: Checkout testcase repo
+        if: env.FUNCTIONAL_TESTING_FLAG == 'true'
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ env.TESTCASE_REPO_PATH }}
+          ref: ${{ env.TESTCASEREPOSITORYBRANCH }}
+          path: ./testcaseRepo
+          token: ${{ secrets[env.GIT_REPO_CRED_ID] }}
+      - name: Functional Testing
+        if: env.FUNCTIONAL_TESTING_FLAG == 'true'
+        run: |
+          # Resolve service URL based on target (Kubernetes ingress vs EC2 host)
+          liveurl=""
+          if [[ "$DOCKERHOST" = '' || "$DOCKERHOST" = 'null'  ]]; then
+            if [[ "$INGRESS_HOST" != "null" ]]; then
+              liveurl="$INGRESS_HOST"
+            else
+              liveurl="$INGRESS_ADDRESS"
+            fi
+            echo "liveurl in kubernetes: $liveurl"
+          else
+            liveurl="$DOCKERHOST:$SERVICE_PORT"
+            echo "liveurl in ec2: $liveurl"
+          fi
+
+          echo "SITE_URL under test: http://$liveurl$CONTEXT/"
+          echo "$liveurl"
+
+          # Wrapper for Selenium Maven tests
+          runSeleniumTest() {
+              docker run --rm \
+                --user "$(id -u):$(id -g)" \
+                -e HOME=/tmp \
+                -v "$GITHUB_WORKSPACE"/testcaseRepo:/usr/src/mymaven \
+                --network=host \
+                -w /usr/src/mymaven \
+                $JAVA_IMAGE_FOR_FUNC_TESTING \
+                bash -c "$TESTCASECOMMAND -DSITE_URL=http://$liveurl$CONTEXT/"
+          }
+
+          # Wrapper for Cypress tests with mochawesome reports
+          runCypressTest() {
+            cat <<EOL > test.sh
+          #!/bin/bash
+
+          rm -rf node_modules/ mochawesome-report/ cypress/videos/ cypress/screenshots/
+          apt-get update && apt-get install -y libgbm-dev
+          npm install --save-dev mochawesome mochawesome-merge
+          npm install
+
+          case "$TESTCASECOMMAND" in
+            *env*)
+                echo 'case env'
+                $TESTCASECOMMAND applicationUrl=http://${liveurl}$CONTEXT/ --browser $BROWSERTYPE --reporter mochawesome --reporter-options overwrite=false,html=false,json=true,charts=true
+                ;;
+            *)
+                echo 'case else'
+                $TESTCASECOMMAND -- --env applicationUrl=http://${liveurl}$CONTEXT/ --browser $BROWSERTYPE --reporter mochawesome --reporter-options overwrite=false,html=false,json=true,charts=true
+                ;;
+          esac
+
+
+          npx mochawesome-merge mochawesome-report/*.json > mochawesome-report/output.json
+          npx marge mochawesome-report/output.json mochawesome-report --inline
+          EOL
+            chmod +x test.sh
+            echo "mywork: $GITHUB_WORKSPACE"
+            ls -al $GITHUB_WORKSPACE/
+            ls -al $GITHUB_WORKSPACE/testcaseRepo/
+            docker run --rm \
+              --user "$(id -u):$(id -g)" \
+              -e HOME=/tmp \
+              -v "$GITHUB_WORKSPACE"/testcaseRepo:/app \
+              -w /app \
+              -e applicationUrl=http://${liveurl}$CONTEXT/ \
+              cypress/browsers:node20.11.0-chrome120-ff120-edge \
+              /bin/bash -c "./test.sh > test.out || true"
+            cat test.out
+
+            # Summarize Cypress results
+            awk 'BEGIN { for(i=1;i<=5;i++) printf "*+"; }
+            /(^[ ]*.+(failed|pended|pending|skipped|skipping)|^[ ]*[ ]+All specs passed).+/ {
+              for(i=4;i>=0;i--) switch (i) {
+                case 4: if( $(NF-i) ~ /^[0-9]/ ){printf "Tests run: " $(NF-i) ", ";} else{printf "Tests run: 0, " ;}  break;
+                case 3: if( $(NF-i) ~ /^[0-9]/ ){printf "Passed: " $(NF-i) ", ";} else{printf "Passed: 0, "} break;
+                case 2: if( $(NF-i) ~ /^[0-9]/ ){printf "Failures: " $(NF-i) ", ";} else{printf "Failures: 0, "}  break;
+                case 1: if( $(NF-i) ~ /^[0-9]/ ){printf "Pending: " $(NF-i) ", ";} else{printf "Pending: 0, "} break;
+                case 0: if( $(NF-i) ~ /^[0-9]/ ){printf "Skipped: " $(NF-i)} else{printf "Skipped: 0"} break;
+              }
+            } END { for(i=1;i<=5;i++) printf "*+"; }' test.out
+
+            pwd
+          }
+
+          # Run selected testing tool
+          cd testcaseRepo
+          if [[ "$TESTINGTOOLTYPE" == "selenium" ]]; then
+            runSeleniumTest
+            echo "REPORT_PATH=testcaseRepo/target/surefire-reports" >> "$GITHUB_ENV"
+            echo "XML_REPORT_PATH=testcaseRepo/target/surefire-reports/junitreports/*.xml" >> "$GITHUB_ENV"
+            # echo "XML_REPORT_PATH=testcaseRepo/target/surefire-reports/*.xml" >> "$GITHUB_ENV"
+          elif [[ "$TESTINGTOOLTYPE" == "cypress" ]]; then
+            echo "current directory: $PWD"
+            ls -al
+            runCypressTest
+            echo "REPORT_PATH=testcaseRepo/mochawesome-report" >> "$GITHUB_ENV"
+
+          fi
+        shell: bash
+      - name: Upload HTML Report as Artifact
+        if: env.FUNCTIONAL_TESTING_FLAG == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: html-report
+          path: ${{ env.REPORT_PATH }}
+      - name: Publish Test Results
+        if: env.TESTINGTOOLTYPE == 'selenium' && env.FUNCTIONAL_TESTING_FLAG == 'true'
+        uses: dorny/test-reporter@v1
+        with:
+          name: JUnit Tests
+          path: ${{ env.XML_REPORT_PATH }}
+          reporter: java-junit
+      - name: Push to collector
+        continue-on-error: true
+        if: always()
+        run: |
+          # Fix workspace permissions
+          chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE" || true
+
+          # Log workflow execution details
+          echo "Workflow Run ID:${GITHUB_RUN_ID}, Workflow Run Number: ${GITHUB_RUN_NUMBER}, Workflow Name: ${GITHUB_WORKFLOW}, Github Repository: ${GITHUB_REPOSITORY}, Job Name: ${GITHUB_JOB}, Tenant ID: $TENANT_ID, Target URI: $TARGET_URI"
+
+          # Send workflow execution data to collector if tenant info is available
+          if [[ $TENANT_ID != "" && $TARGET_URI != "" ]];then
+                curl --show-error --silent -i --request POST "$TARGET_URI/collector/orchestrator/devops/details" \
+                  -H "X-TenantID: ${TENANT_ID}" \
+                  -H 'Content-Type: application/json'\
+                  -d '{
+                        "workflowName": "'"${GITHUB_WORKFLOW}"'",
+                        "workflowId": "'"${GITHUB_RUN_ID}"'",
+                        "workflowRunNumber": "'"${GITHUB_RUN_NUMBER}"'",
+                        "repoName": "'"${GITHUB_REPOSITORY}"'",
+                        "agentId": "'"${AGENT_ID}"'",
+                        "devopsConfigId": "'"${DEVOPS_SETTING_ID}"'",
+                        "pipelineId": "'"${PIPELINE_ID}"'",
+                        "agentApiKey": "'"${{ secrets[env.AGENT_API_KEY_SECRET] }}"'",
+                        "buildNumber": "'"${GITHUB_RUN_ID}"'",
+                        "deployedImageTag": "'"${BUILD_TAG}"'"
+                      }'
+                echo "push to collector stage Completed"
+          fi
