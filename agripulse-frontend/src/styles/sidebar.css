@@ -1,0 +1,460 @@
+/* ============================================================
+   AGRIPULSE ENTERPRISE SIDEBAR — SYSTEMATIC THEME ADAPTIVE
+   Matches Linear, Stripe & Vercel top-tier design systems.
+   ============================================================ */
+
+:root {
+  --sidebar-width: 245px;
+  --sidebar-collapsed-width: 64px;
+  --sidebar-bg: var(--surface);
+  --sidebar-border: var(--line);
+  --sidebar-text: var(--ink-2);
+  --sidebar-text-hover: var(--ink);
+  --sidebar-hover-bg: rgba(0, 0, 0, 0.04);
+  --sidebar-active-bg: var(--brand-soft);
+  --sidebar-active-text: var(--brand-ink);
+  --sidebar-active-border: var(--brand);
+  --sidebar-trigger-bg: var(--surface-2);
+  --sidebar-trigger-border: var(--line);
+  --sidebar-menu-bg: var(--surface);
+  --sidebar-menu-border: var(--line-strong);
+  --sidebar-menu-shadow: 0 12px 32px -4px rgba(16, 24, 20, 0.12), 0 4px 12px -2px rgba(16, 24, 20, 0.06);
+  --sidebar-shadow-expand: 12px 0 32px rgba(16, 24, 20, 0.08);
+}
+
+.dark,
+html.dark {
+  --sidebar-bg: #0e1411;
+  --sidebar-border: #1f2723;
+  --sidebar-text: #94a3b8;
+  --sidebar-text-hover: #f1f5f9;
+  --sidebar-hover-bg: rgba(255, 255, 255, 0.05);
+  --sidebar-active-bg: rgba(76, 185, 129, 0.14);
+  --sidebar-active-text: #4cb981;
+  --sidebar-active-border: #34d399;
+  --sidebar-trigger-bg: rgba(255, 255, 255, 0.04);
+  --sidebar-trigger-border: rgba(255, 255, 255, 0.08);
+  --sidebar-menu-bg: #121815;
+  --sidebar-menu-border: #232c27;
+  --sidebar-menu-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+  --sidebar-shadow-expand: 14px 0 40px rgba(0, 0, 0, 0.55);
+}
+
+/* SIDEBAR CONTAINER */
+.sidebar-optipulse {
+  width: var(--sidebar-collapsed-width);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-border);
+  position: relative;
+  z-index: 40;
+  transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, background-color 0.2s ease, border-color 0.2s ease;
+  overflow-x: hidden !important;
+  overflow-y: hidden !important;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.sidebar-optipulse::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Hover Auto-Expansion as an Overlay (does NOT push main layout) */
+.sidebar-optipulse:not(.is-pinned):hover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--sidebar-width) !important;
+  box-shadow: var(--sidebar-shadow-expand) !important;
+  z-index: 50;
+}
+
+/* Pinned Mode (explicitly expands and pushes main layout) */
+.sidebar-optipulse.is-pinned {
+  width: var(--sidebar-width) !important;
+  box-shadow: none !important;
+  position: relative;
+}
+
+/* Brand Header */
+.optipulse-brand {
+  height: 4rem;
+  min-height: 4rem;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: none;
+  flex-shrink: 0;
+  overflow: hidden !important;
+}
+
+.optipulse-brand-text {
+  display: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.18s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  flex: 1;
+}
+
+.sidebar-optipulse:hover .optipulse-brand-text,
+.sidebar-optipulse.is-pinned .optipulse-brand-text {
+  display: block;
+  opacity: 1;
+  visibility: visible;
+}
+
+.optipulse-pin-btn {
+  background: transparent;
+  border: none;
+  color: var(--sidebar-text);
+  cursor: pointer;
+  padding: 6px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  margin-left: auto;
+  opacity: 0;
+  visibility: hidden;
+}
+
+.sidebar-optipulse:hover .optipulse-pin-btn,
+.sidebar-optipulse.is-pinned .optipulse-pin-btn {
+  opacity: 1;
+  visibility: visible;
+}
+
+.optipulse-pin-btn:hover {
+  background: var(--sidebar-hover-bg);
+  color: var(--brand);
+}
+
+.optipulse-pin-btn.is-active {
+  color: var(--sidebar-active-text);
+  background: var(--sidebar-active-bg);
+}
+
+/* Season Selector Box */
+.optipulse-season-box {
+  padding: 4px 8px 3px 8px;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.optipulse-season-collapsed-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.optipulse-season-expanded-content {
+  display: none;
+}
+
+.sidebar-optipulse:hover .optipulse-season-collapsed-pill,
+.sidebar-optipulse.is-pinned .optipulse-season-collapsed-pill {
+  display: none !important;
+}
+
+.sidebar-optipulse:hover .optipulse-season-expanded-content,
+.sidebar-optipulse.is-pinned .optipulse-season-expanded-content {
+  display: flex !important;
+}
+
+.optipulse-season-chevron {
+  color: var(--sidebar-text);
+  opacity: 0;
+  visibility: hidden;
+  transition: transform 0.2s ease, opacity 0.15s ease;
+}
+
+.sidebar-optipulse:hover .optipulse-season-chevron,
+.sidebar-optipulse.is-pinned .optipulse-season-chevron {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Season Dropdown Menu */
+.optipulse-season-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 10px;
+  right: 10px;
+  background: var(--sidebar-menu-bg) !important;
+  border: 1px solid var(--sidebar-menu-border) !important;
+  border-radius: 10px;
+  box-shadow: var(--sidebar-menu-shadow);
+  padding: 6px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  backdrop-filter: blur(16px);
+  animation: optipulseMenuIn 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes optipulseMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.optipulse-season-option {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+  padding: 8px 10px !important;
+  border-radius: 6px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--sidebar-text) !important;
+  background: transparent !important;
+  border: none !important;
+  cursor: pointer !important;
+  text-align: left !important;
+  transition: all 0.12s ease !important;
+  outline: none !important;
+  white-space: nowrap !important;
+}
+
+.optipulse-season-option:hover {
+  background: var(--sidebar-hover-bg) !important;
+  color: var(--sidebar-text-hover) !important;
+}
+
+.optipulse-season-option.selected {
+  background: var(--sidebar-active-bg) !important;
+  color: var(--sidebar-active-text) !important;
+  font-weight: 700 !important;
+}
+
+.optipulse-season-option span {
+  display: inline-block !important;
+  color: inherit !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+/* Navigation Section */
+.optipulse-nav {
+  padding: 6px 0 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  scrollbar-width: none !important;
+}
+
+.optipulse-nav::-webkit-scrollbar {
+  display: none !important;
+  width: 0px !important;
+  height: 0px !important;
+}
+
+.optipulse-section-title {
+  padding: 10px 12px 4px 12px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--sidebar-text);
+  text-transform: uppercase;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s ease;
+}
+
+.sidebar-optipulse:hover .optipulse-section-title,
+.sidebar-optipulse.is-pinned .optipulse-section-title {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Navigation Item */
+.optipulse-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 42px;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 9999px 0 0 9999px;
+  color: var(--sidebar-text) !important;
+  font-size: 13.5px;
+  font-weight: 500;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  cursor: pointer;
+  text-decoration: none;
+  position: relative;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.optipulse-nav-item:hover {
+  background: var(--sidebar-hover-bg) !important;
+  color: var(--sidebar-text-hover) !important;
+}
+
+/* ACTIVE PILL WITH ROUNDED CURVE ON LEFT AND FLUSH RIGHT */
+.optipulse-nav-item.active {
+  background: var(--sidebar-active-bg) !important;
+  color: var(--sidebar-active-text) !important;
+  font-weight: 700 !important;
+  font-size: 14px !important;
+  border-radius: 9999px 0 0 9999px !important;
+  margin-right: 0px !important;
+  position: relative;
+  z-index: 2;
+}
+
+.optipulse-nav-icon {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: inherit;
+  transition: color 0.15s ease;
+}
+
+.optipulse-nav-item:hover .optipulse-nav-icon {
+  color: var(--sidebar-text-hover);
+}
+
+.optipulse-nav-item.active .optipulse-nav-icon {
+  color: var(--sidebar-active-text) !important;
+}
+
+.optipulse-nav-label {
+  display: inline-block;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.18s ease;
+  flex: 1;
+  overflow: hidden !important;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.sidebar-optipulse:hover .optipulse-nav-label,
+.sidebar-optipulse.is-pinned .optipulse-nav-label {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Tooltips when collapsed and not hovered */
+.sidebar-optipulse:not(:hover):not(.is-pinned) .optipulse-nav-item::after {
+  content: attr(data-title);
+  position: absolute;
+  left: 68px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 7px;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  z-index: 100;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.sidebar-optipulse:not(:hover):not(.is-pinned) .optipulse-nav-item:hover::after {
+  opacity: 1;
+  transform: translateY(-50%) translateX(2px);
+}
+
+/* Badge on Item */
+.optipulse-badge {
+  opacity: 0;
+  visibility: hidden;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: var(--risk-high, #ef4444);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(239, 68, 68, 0.4);
+  flex-shrink: 0;
+  margin-right: 4px;
+  transition: opacity 0.15s ease;
+}
+
+.optipulse-badge.tone-brand {
+  background: var(--brand, #10b981);
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.4);
+}
+
+.sidebar-optipulse:hover .optipulse-badge,
+.sidebar-optipulse.is-pinned .optipulse-badge {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Collapsed Dot Badge */
+.optipulse-dot-badge {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.8);
+}
+
+.sidebar-optipulse:hover .optipulse-dot-badge,
+.sidebar-optipulse.is-pinned .optipulse-dot-badge {
+  display: none;
+}
+
+/* Bottom Footer / Logout */
+.optipulse-footer {
+  padding: 8px 10px 12px 10px;
+  border-top: none;
+  flex-shrink: 0;
+}
+
+/* Bottom Profile / Sign Out Collapsed & Expanded Controls */
+.optipulse-profile-collapsed {
+  display: flex;
+}
+
+.optipulse-profile-expanded {
+  display: none;
+}
+
+.sidebar-optipulse:hover .optipulse-profile-collapsed,
+.sidebar-optipulse.is-pinned .optipulse-profile-collapsed {
+  display: none !important;
+}
+
+.sidebar-optipulse:hover .optipulse-profile-expanded,
+.sidebar-optipulse.is-pinned .optipulse-profile-expanded {
+  display: flex !important;
+}

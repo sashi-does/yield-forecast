@@ -1,0 +1,6 @@
+.env
+.env.*
+helm_chart
+.github
+Jenkinsfile*
+Dockerfile
